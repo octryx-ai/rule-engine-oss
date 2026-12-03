@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Public repository: workflows read the code, nothing else.
+permissions:
+  contents: read
+
 jobs:
   verify:
     strategy:
