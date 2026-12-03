@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "first firing rule acts while every firing rule is recorded",
+      "ruleSet": {
+        "schema_version": 1,
+        "rules": [
+          {
+            "name": "specific",
+            "number": 7,
+            "active": true,
+            "conditions": [
+              {
+                "variable": "AMOUNT",
+                "matches_when_absent": false,
+                "expression": {
+                  "kind": "compare",
+                  "operator": "GTEQ_NUMBER",
+                  "value": {
+                    "kind": "number",
+                    "ranges": [{"low": "200.000", "high": "200"}]
+                  }
+                }
+              }
+            ],
+            "actions": [{"variable": "DECISION", "value": "2"}],
+            "scores": []
+          },
+          {
+            "name": "default",
+            "number": 99,
+            "active": true,
+            "conditions": [],
+            "actions": [{"variable": "DECISION", "value": "0"}],
+            "scores": []
+          }
+        ],
+        "score_bounds": {}
+      },
+      "transaction": [{"variable": "amount", "value": "200.0"}],
+      "lists": [],
+      "expected": {
+        "outputs": {"DECISION": "2"},
+        "fired": ["specific", "default"],
+        "firedOrdinals": [0, 1],
+        "unevaluable": [],
+        "traces": [
+          {
+            "ordinal": 0,
+            "rule_number": 7,
+            "name": "specific",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": true,
+            "score_contributions": []
+          },
+          {
+            "ordinal": 1,
+            "rule_number": 99,
+            "name": "default",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": false,
+            "score_contributions": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "actions never feed later conditions",
+      "ruleSet": {
+        "schema_version": 1,
+        "rules": [
+          {
+            "name": "writer",
+            "number": 1,
+            "active": true,
+            "conditions": [],
+            "actions": [{"variable": "OUT", "value": "yes"}],
+            "scores": []
+          },
+          {
+            "name": "reader",
+            "number": 2,
+            "active": true,
+            "conditions": [
+              {
+                "variable": "OUT",
+                "matches_when_absent": false,
+                "expression": {
+                  "kind": "compare",
+                  "operator": "EQUALS_TEXT",
+                  "value": {"kind": "text", "values": ["yes"]}
+                }
+              }
+            ],
+            "actions": [{"variable": "OTHER", "value": "bad"}],
+            "scores": []
+          },
+          {
+            "name": "inactive",
+            "number": 3,
+            "active": false,
+            "conditions": [],
+            "actions": [],
+            "scores": []
+          }
+        ],
+        "score_bounds": {}
+      },
+      "transaction": [],
+      "lists": [],
+      "expected": {
+        "outputs": {"OUT": "yes"},
+        "fired": ["writer"],
+        "firedOrdinals": [0],
+        "unevaluable": ["OUT"],
+        "traces": [
+          {
+            "ordinal": 0,
+            "rule_number": 1,
+            "name": "writer",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": true,
+            "score_contributions": []
+          },
+          {
+            "ordinal": 1,
+            "rule_number": 2,
+            "name": "reader",
+            "code": "condition_not_matched",
+            "failed_condition": 0,
+            "actions_applied": false,
+            "score_contributions": []
+          },
+          {
+            "ordinal": 2,
+            "rule_number": 3,
+            "name": "inactive",
+            "code": "inactive",
+            "failed_condition": null,
+            "actions_applied": false,
+            "score_contributions": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "all firing scores accumulate and clamp once",
+      "ruleSet": {
+        "schema_version": 1,
+        "rules": [
+          {
+            "name": "score-a",
+            "number": null,
+            "active": true,
+            "conditions": [],
+            "actions": [],
+            "scores": [{"variable": "RISK", "points": 80}]
+          },
+          {
+            "name": "score-b",
+            "number": null,
+            "active": true,
+            "conditions": [],
+            "actions": [],
+            "scores": [{"variable": "risk", "points": 80}]
+          }
+        ],
+        "score_bounds": {"RISK": {"min": 0, "max": 100}}
+      },
+      "transaction": [],
+      "lists": [],
+      "expected": {
+        "outputs": {"RISK": "100"},
+        "fired": ["score-a", "score-b"],
+        "firedOrdinals": [0, 1],
+        "unevaluable": [],
+        "traces": [
+          {
+            "ordinal": 0,
+            "rule_number": null,
+            "name": "score-a",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": true,
+            "score_contributions": [{"variable": "RISK", "points": 80}]
+          },
+          {
+            "ordinal": 1,
+            "rule_number": null,
+            "name": "score-b",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": false,
+            "score_contributions": [{"variable": "RISK", "points": 80}]
+          }
+        ]
+      }
+    },
+    {
+      "name": "wildcards composites lists and carried null",
+      "ruleSet": {
+        "schema_version": 1,
+        "rules": [
+          {
+            "name": "combined",
+            "number": 3,
+            "active": true,
+            "conditions": [
+              {
+                "variable": "MERCHANT",
+                "matches_when_absent": false,
+                "expression": {
+                  "kind": "compare",
+                  "operator": "EQUALS_TEXT",
+                  "value": {"kind": "text", "values": ["ac*##"]}
+                }
+              },
+              {
+                "variable": "AMOUNT",
+                "matches_when_absent": false,
+                "expression": {
+                  "kind": "composite",
+                  "mode": "any",
+                  "terms": [
+                    {
+                      "operator": "LT_NUMBER",
+                      "value": {"kind": "number", "ranges": [{"low": "1", "high": "1"}]}
+                    },
+                    {
+                      "operator": "GT_NUMBER",
+                      "value": {"kind": "number", "ranges": [{"low": "1000", "high": "1000"}]}
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": "COUNTRY",
+                "matches_when_absent": false,
+                "expression": {
+                  "kind": "compare",
+                  "operator": "ELEMENT_OF_LIST",
+                  "value": {"kind": "list_ref", "list_id": 41}
+                }
+              },
+              {
+                "variable": "OPTIONAL",
+                "matches_when_absent": true,
+                "expression": {
+                  "kind": "compare",
+                  "operator": "IS_EMPTY_TEXT",
+                  "value": {"kind": "none"}
+                }
+              }
+            ],
+            "actions": [{"variable": "DECISION", "value": "review"}],
+            "scores": []
+          }
+        ],
+        "score_bounds": {}
+      },
+      "transaction": [
+        {"variable": "merchant", "value": "ACME42"},
+        {"variable": "amount", "value": "5000"},
+        {"variable": "country", "value": "CH"},
+        {"variable": "optional", "value": null}
+      ],
+      "lists": [{"id": 41, "values": ["CH", "LI"]}],
+      "expected": {
+        "outputs": {"DECISION": "review"},
+        "fired": ["combined"],
+        "firedOrdinals": [0],
+        "unevaluable": [],
+        "traces": [
+          {
+            "ordinal": 0,
+            "rule_number": 3,
+            "name": "combined",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": true,
+            "score_contributions": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "all v1 operators including Unicode and wildcard edges",
+      "ruleSet": {
+        "schema_version": 1,
+        "rules": [
+          {
+            "name": "operators",
+            "number": 22,
+            "active": true,
+            "conditions": [
+              {
+                "variable": "T_EQ",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "EQUALS_TEXT", "value": {"kind": "text", "values": ["i"]}}
+              },
+              {
+                "variable": "T_NE",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_EQUALS_TEXT", "value": {"kind": "text", "values": ["other"]}}
+              },
+              {
+                "variable": "T_CONTAINS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "CONTAINS_TEXT", "value": {"kind": "text", "values": ["WORLD"]}}
+              },
+              {
+                "variable": "T_NOT_CONTAINS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_CONTAINS_TEXT", "value": {"kind": "text", "values": ["absent"]}}
+              },
+              {
+                "variable": "T_STARTS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "STARTS_WITH_TEXT", "value": {"kind": "text", "values": ["ac*"]}}
+              },
+              {
+                "variable": "T_NOT_STARTS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_STARTS_WITH_TEXT", "value": {"kind": "text", "values": ["zz*"]}}
+              },
+              {
+                "variable": "T_ENDS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "ENDS_WITH_TEXT", "value": {"kind": "text", "values": ["WORLD"]}}
+              },
+              {
+                "variable": "T_NOT_ENDS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_ENDS_WITH_TEXT", "value": {"kind": "text", "values": ["a?"]}}
+              },
+              {
+                "variable": "T_EMPTY",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "IS_EMPTY_TEXT", "value": {"kind": "none"}}
+              },
+              {
+                "variable": "T_NOT_EMPTY",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "IS_NOT_EMPTY_TEXT", "value": {"kind": "none"}}
+              },
+              {
+                "variable": "N_EQ",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "EQUALS_NUMBER", "value": {"kind": "number", "ranges": [{"low": "1.00", "high": "1.00"}]}}
+              },
+              {
+                "variable": "N_NE",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_EQUALS_NUMBER", "value": {"kind": "number", "ranges": [{"low": "2", "high": "2"}]}}
+              },
+              {
+                "variable": "N_LT",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "LT_NUMBER", "value": {"kind": "number", "ranges": [{"low": "2", "high": "2"}]}}
+              },
+              {
+                "variable": "N_LTE",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "LTEQ_NUMBER", "value": {"kind": "number", "ranges": [{"low": "1", "high": "1"}]}}
+              },
+              {
+                "variable": "N_GT",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "GT_NUMBER", "value": {"kind": "number", "ranges": [{"low": "1", "high": "1"}]}}
+              },
+              {
+                "variable": "N_GTE",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "GTEQ_NUMBER", "value": {"kind": "number", "ranges": [{"low": "1", "high": "1"}]}}
+              },
+              {
+                "variable": "N_IN",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "ELEMENT_OF_NUMBER", "value": {"kind": "number", "ranges": [{"low": "10", "high": "20"}]}}
+              },
+              {
+                "variable": "N_NOT_IN",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_ELEMENT_OF_NUMBER", "value": {"kind": "number", "ranges": [{"low": "10", "high": "20"}]}}
+              },
+              {
+                "variable": "L_IN",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "ELEMENT_OF_LIST", "value": {"kind": "entries", "values": ["A", "B"]}}
+              },
+              {
+                "variable": "L_NOT_IN",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "NOT_ELEMENT_OF_LIST", "value": {"kind": "entries", "values": ["A", "B"]}}
+              },
+              {
+                "variable": "L_EMPTY",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "IS_EMPTY_LIST", "value": {"kind": "none"}}
+              },
+              {
+                "variable": "OPTION",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "EQUALS_OPTION", "value": {"kind": "entries", "values": ["X", "Y"]}}
+              },
+              {
+                "variable": "DIGITS",
+                "matches_when_absent": false,
+                "expression": {"kind": "compare", "operator": "EQUALS_TEXT", "value": {"kind": "text", "values": ["BIN####"]}}
+              }
+            ],
+            "actions": [{"variable": "DECISION", "value": "matched"}],
+            "scores": []
+          }
+        ],
+        "score_bounds": {}
+      },
+      "transaction": [
+        {"variable": "T_EQ", "value": "İ"},
+        {"variable": "T_NE", "value": "value"},
+        {"variable": "T_CONTAINS", "value": "hello world"},
+        {"variable": "T_NOT_CONTAINS", "value": "present"},
+        {"variable": "T_STARTS", "value": "ACME"},
+        {"variable": "T_NOT_STARTS", "value": "ACME"},
+        {"variable": "T_ENDS", "value": "hello world"},
+        {"variable": "T_NOT_ENDS", "value": "aaa"},
+        {"variable": "T_EMPTY", "value": ""},
+        {"variable": "T_NOT_EMPTY", "value": " "},
+        {"variable": "N_EQ", "value": "1.0"},
+        {"variable": "N_NE", "value": "1"},
+        {"variable": "N_LT", "value": "1"},
+        {"variable": "N_LTE", "value": "1"},
+        {"variable": "N_GT", "value": "2"},
+        {"variable": "N_GTE", "value": "1"},
+        {"variable": "N_IN", "value": "20"},
+        {"variable": "N_NOT_IN", "value": "21"},
+        {"variable": "L_IN", "value": "b"},
+        {"variable": "L_NOT_IN", "value": "c"},
+        {"variable": "L_EMPTY", "value": ""},
+        {"variable": "OPTION", "value": "x"},
+        {"variable": "DIGITS", "value": "bin4711"}
+      ],
+      "lists": [],
+      "expected": {
+        "outputs": {"DECISION": "matched"},
+        "fired": ["operators"],
+        "firedOrdinals": [0],
+        "unevaluable": [],
+        "traces": [
+          {
+            "ordinal": 0,
+            "rule_number": 22,
+            "name": "operators",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": true,
+            "score_contributions": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "absent and carried null have distinct diagnostics",
+      "ruleSet": {
+        "schema_version": 1,
+        "rules": [
+          {
+            "name": "carried-null",
+            "number": 1,
+            "active": true,
+            "conditions": [
+              {
+                "variable": "NULL_VALUE",
+                "matches_when_absent": true,
+                "expression": {"kind": "compare", "operator": "EQUALS_TEXT", "value": {"kind": "text", "values": ["unused"]}}
+              }
+            ],
+            "actions": [],
+            "scores": []
+          },
+          {
+            "name": "not-carried",
+            "number": 2,
+            "active": true,
+            "conditions": [
+              {
+                "variable": "MISSING_VALUE",
+                "matches_when_absent": true,
+                "expression": {"kind": "compare", "operator": "EQUALS_TEXT", "value": {"kind": "text", "values": ["unused"]}}
+              }
+            ],
+            "actions": [],
+            "scores": []
+          }
+        ],
+        "score_bounds": {}
+      },
+      "transaction": [{"variable": "NULL_VALUE", "value": null}],
+      "lists": [],
+      "expected": {
+        "outputs": {},
+        "fired": ["carried-null", "not-carried"],
+        "firedOrdinals": [0, 1],
+        "unevaluable": ["MISSING_VALUE"],
+        "traces": [
+          {
+            "ordinal": 0,
+            "rule_number": 1,
+            "name": "carried-null",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": true,
+            "score_contributions": []
+          },
+          {
+            "ordinal": 1,
+            "rule_number": 2,
+            "name": "not-carried",
+            "code": "fired",
+            "failed_condition": null,
+            "actions_applied": false,
+            "score_contributions": []
+          }
+        ]
+      }
+    }
+  ]
+}
