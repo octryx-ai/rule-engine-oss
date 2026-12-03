@@ -1,0 +1,29 @@
+name: core-and-runner
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.88.0
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo check --workspace --all-targets --locked
+      - run: cargo test --workspace --all-targets --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo check --package canonical-rule-engine --no-default-features --locked
+      - run: scripts/package-runner.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: canonical-rule-engine-runner-${{ runner.os }}-${{ runner.arch }}
+          path: dist/*
+          if-no-files-found: error
