@@ -65,6 +65,31 @@ variants are unknown, bounds are exceeded, ranges are invalid, action targets
 are ambiguous, or score arithmetic overflows. Its traces contain stable codes
 and indexes rather than UI prose.
 
+## Typed inputs
+
+`Engine::transaction` keeps taking text values and behaves exactly as before.
+`Engine::transaction_values` is the additive typed variant of the same bounded
+transaction:
+
+- `Number` is an exact decimal built by `Number::parse`, `Number::from_i64` or
+  `Number::from_f64`. `from_f64` takes the shortest round-trip form of an `f64`
+  and refuses `NaN`, `±inf` and every value outside the v1 decimal envelope.
+  `Number::to_plain_string` writes the canonical plain notation.
+- `InputValue::Text` is today's text, `InputValue::Number` is a number only and
+  `InputValue::Both { text, number }` is both as supplied by the host. The
+  engine parses no text for `Number` and `Both`.
+- `Engine::variables` reports, per normalized technical variable, how the
+  conditions of the active rules read it: `Usage { text, number }`.
+
+A pure `InputValue::Number` is refused for a variable that an active rule reads
+as text, so a text operator never interprets a number. A host that wants
+identical decisions therefore passes `Number` only for variables whose
+`Usage.text` is `false`, and `Text` or `Both` otherwise.
+
+The transaction bounds are unchanged. Byte limits count the canonical plain
+notation of a `Number`; the decimal limits count the digits and exponent of the
+text a `Number` was built from.
+
 ## License
 
 Apache License, Version 2.0. See `LICENSE` and `NOTICE`.

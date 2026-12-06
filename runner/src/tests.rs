@@ -47,7 +47,7 @@ fn handshake_pins_the_engine_contract_and_core_release() {
     assert_eq!(result["value"]["rule_schema_version"], 1);
     assert_eq!(
         result["value"]["core_release_id"],
-        "canonical-rule-engine/0.1.0"
+        "canonical-rule-engine/0.2.0"
     );
 }
 
