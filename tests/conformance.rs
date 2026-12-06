@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use canonical_rule_engine::{Engine, Limits, ListMembership, RuleSet, RuleTrace, TraceCode};
+use canonical_rule_engine::{
+    Engine, InputValue, Limits, ListMembership, Number, RuleSet, RuleTrace, TraceCode, Usage,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -121,6 +123,87 @@ fn shared_v1_vectors() {
             case.name
         );
     }
+}
+
+#[test]
+fn typed_numbers_reproduce_every_v1_vector() {
+    let corpus: Corpus = serde_json::from_str(include_str!("../conformance/v1.json"))
+        .expect("v1 conformance corpus must be valid JSON");
+    let mut typed_values = 0_usize;
+
+    for case in corpus.cases {
+        let engine = Engine::new(case.rule_set, Limits::default())
+            .unwrap_or_else(|error| panic!("{}: engine build failed: {error}", case.name));
+        let lists = Lists(
+            case.lists
+                .into_iter()
+                .map(|list| (list.id, list.values))
+                .collect(),
+        );
+        let entries: Vec<(String, Option<String>)> = case
+            .transaction
+            .into_iter()
+            .map(|entry| (entry.variable, entry.value))
+            .collect();
+
+        let text_transaction = engine
+            .transaction(entries.clone())
+            .unwrap_or_else(|error| panic!("{}: transaction failed: {error}", case.name));
+        let expected = engine
+            .evaluate(&text_transaction, &lists)
+            .unwrap_or_else(|error| panic!("{}: evaluation failed: {error}", case.name));
+
+        let usage: BTreeMap<String, Usage> = engine
+            .variables()
+            .map(|(variable, usage)| (variable.to_owned(), usage))
+            .collect();
+        let mut numbers = Vec::with_capacity(entries.len());
+        let mut both = Vec::with_capacity(entries.len());
+        for (variable, value) in entries {
+            let Some(text) = value else {
+                numbers.push((variable.clone(), None));
+                both.push((variable, None));
+                continue;
+            };
+            let reads_text = usage
+                .get(&variable.to_uppercase())
+                .is_some_and(|usage| usage.text);
+            let parsed = Number::parse(&text).ok();
+            let number_entry = match (&parsed, reads_text) {
+                (Some(number), false) => {
+                    typed_values += 1;
+                    InputValue::Number(number.clone())
+                }
+                _ => InputValue::Text(text.clone()),
+            };
+            let both_entry = match parsed {
+                Some(number) => InputValue::Both {
+                    text: text.clone(),
+                    number,
+                },
+                None => InputValue::Text(text.clone()),
+            };
+            numbers.push((variable.clone(), Some(number_entry)));
+            both.push((variable, Some(both_entry)));
+        }
+
+        for (label, typed) in [("number", numbers), ("both", both)] {
+            let transaction = engine.transaction_values(typed).unwrap_or_else(|error| {
+                panic!("{}: {label} transaction failed: {error}", case.name)
+            });
+            let outcome = engine
+                .evaluate(&transaction, &lists)
+                .unwrap_or_else(|error| {
+                    panic!("{}: {label} evaluation failed: {error}", case.name)
+                });
+            assert_eq!(outcome, expected, "{}: {label} outcome", case.name);
+        }
+    }
+
+    assert!(
+        typed_values > 0,
+        "the corpus must exercise at least one pure number input"
+    );
 }
 
 #[test]

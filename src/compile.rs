@@ -2,10 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::compiled::{
     CompiledAction, CompiledCondition, CompiledExpression, CompiledRange, CompiledRule,
-    CompiledScore, CompiledTerm, CompiledValue, referenced_lists,
+    CompiledScore, CompiledTerm, CompiledValue, referenced_lists, variable_usage,
 };
 use crate::decimal::Decimal;
 use crate::errors::{BuildError, BuildErrorKind};
+use crate::input::{InputValue, Usage};
 use crate::limits::validate_limits;
 use crate::model::{
     Condition, ConditionExpression, ConditionTerm, ConditionValue, Limits, NumberRange, Operator,
@@ -19,6 +20,7 @@ pub struct Engine {
     pub(crate) rules: Vec<CompiledRule>,
     pub(crate) score_bounds: BTreeMap<String, ScoreBounds>,
     pub(crate) referenced_lists: BTreeSet<u64>,
+    pub(crate) usage: BTreeMap<String, Usage>,
     pub(crate) limits: Limits,
 }
 
@@ -87,10 +89,12 @@ impl Engine {
         }
 
         let referenced_lists = referenced_lists(&rules);
+        let usage = variable_usage(&rules);
         Ok(Self {
             rules,
             score_bounds,
             referenced_lists,
+            usage,
             limits,
         })
     }
@@ -106,6 +110,36 @@ impl Engine {
         entries: Vec<(String, Option<String>)>,
     ) -> Result<Transaction, TransactionError> {
         Transaction::new(entries, &self.limits)
+    }
+
+    /// Creates a transaction from typed values under this engine's limits.
+    ///
+    /// [`InputValue::Text`] behaves exactly like [`Engine::transaction`];
+    /// [`InputValue::Number`] and [`InputValue::Both`] supply the number
+    /// directly and are never parsed. Byte limits count the canonical plain
+    /// notation of a number, the decimal limits its source digits and exponent.
+    ///
+    /// A pure [`InputValue::Number`] is refused for a variable that an active
+    /// rule reads as text; for identical decisions a host passes `Number` only
+    /// where [`Usage::text`] is `false`, and `Text` or `Both` otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TransactionError`] for duplicate normalized variables, a value
+    /// that exceeds a limit, or a pure number for a variable read as text.
+    pub fn transaction_values(
+        &self,
+        entries: Vec<(String, Option<InputValue>)>,
+    ) -> Result<Transaction, TransactionError> {
+        Transaction::from_values(entries, &self.limits, &self.usage)
+    }
+
+    /// Reports how the conditions of the active rules read each variable: once
+    /// per normalized name, in ascending order, inactive rules excluded.
+    pub fn variables(&self) -> impl Iterator<Item = (&str, Usage)> {
+        self.usage
+            .iter()
+            .map(|(variable, usage)| (variable.as_str(), *usage))
     }
 
     #[must_use]

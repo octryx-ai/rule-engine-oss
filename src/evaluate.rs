@@ -344,7 +344,8 @@ fn membership(
 }
 
 fn empty(actual: Option<&str>, want_empty: bool) -> MatchResult {
-    let is_empty = actual.is_none_or(str::is_empty);
+    // A carried value without text is a typed number, which is never empty.
+    let is_empty = actual.is_some_and(str::is_empty);
     if is_empty == want_empty {
         MatchResult::yes()
     } else {

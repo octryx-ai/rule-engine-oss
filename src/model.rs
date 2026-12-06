@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use crate::input::Usage;
+
 pub const SCHEMA_VERSION: u16 = 1;
 
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
@@ -199,4 +201,43 @@ pub enum Operator {
     IsEmptyList,
     #[cfg_attr(feature = "serde", serde(rename = "EQUALS_OPTION"))]
     EqualsOption,
+}
+
+impl Operator {
+    /// Reports how this operator reads the value of its variable.
+    ///
+    /// This classification must stay in step with `evaluate::apply`, which
+    /// reads text or number for exactly these operators.
+    pub(crate) const fn usage(self) -> Usage {
+        match self {
+            Self::EqualsNumber
+            | Self::NotEqualsNumber
+            | Self::LessThanNumber
+            | Self::LessThanOrEqualNumber
+            | Self::GreaterThanNumber
+            | Self::GreaterThanOrEqualNumber
+            | Self::ElementOfNumber
+            | Self::NotElementOfNumber => Usage {
+                text: false,
+                number: true,
+            },
+            Self::EqualsText
+            | Self::NotEqualsText
+            | Self::ContainsText
+            | Self::NotContainsText
+            | Self::StartsWithText
+            | Self::NotStartsWithText
+            | Self::EndsWithText
+            | Self::NotEndsWithText
+            | Self::IsEmptyText
+            | Self::IsNotEmptyText
+            | Self::ElementOfList
+            | Self::NotElementOfList
+            | Self::IsEmptyList
+            | Self::EqualsOption => Usage {
+                text: true,
+                number: false,
+            },
+        }
+    }
 }
