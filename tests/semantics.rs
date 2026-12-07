@@ -12,7 +12,7 @@ fn exported_identity_is_stable_and_release_pinnable() {
     assert_eq!(canonical_rule_engine::ENGINE_CONTRACT_VERSION, 1);
     assert_eq!(
         canonical_rule_engine::CORE_RELEASE_ID,
-        "canonical-rule-engine/0.1.0"
+        "canonical-rule-engine/0.2.0"
     );
 }
 

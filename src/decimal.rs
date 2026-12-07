@@ -9,8 +9,26 @@ pub(crate) struct Decimal {
     scale: i32,
 }
 
+/// The digit count and exponent of the text a decimal was built from.
+///
+/// The decimal limits bound that text, not the normalized value, so a typed
+/// number keeps these two numbers to be bounded exactly like text.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct DecimalSource {
+    pub(crate) digits: usize,
+    pub(crate) exponent: i32,
+}
+
 impl Decimal {
     pub(crate) fn parse(input: &str, max_digits: usize, max_exponent: i32) -> Result<Self, String> {
+        Self::parse_source(input, max_digits, max_exponent).map(|(decimal, _)| decimal)
+    }
+
+    pub(crate) fn parse_source(
+        input: &str,
+        max_digits: usize,
+        max_exponent: i32,
+    ) -> Result<(Self, DecimalSource), String> {
         let input = input.trim();
         if input.is_empty() {
             return Err("the decimal is empty".to_owned());
@@ -66,33 +84,59 @@ impl Decimal {
         if coefficient.is_empty() {
             return Err(format!("'{input}' is not a decimal"));
         }
-        if coefficient.len() > max_digits {
+        let digits = coefficient.len();
+        if digits > max_digits {
             return Err(format!(
                 "'{input}' exceeds the decimal digit limit {max_digits}"
             ));
         }
+        let source = DecimalSource { digits, exponent };
 
         let first_non_zero = coefficient.iter().position(|digit| *digit != 0);
         let Some(first_non_zero) = first_non_zero else {
-            return Ok(Self::zero());
+            return Ok((Self::zero(), source));
         };
         coefficient.drain(..first_non_zero);
 
-        let mut scale = fractional_digits
+        let scale = fractional_digits
             .checked_sub(exponent)
             .ok_or_else(|| format!("'{input}' has an unsupported scale"))?;
-        while coefficient.last() == Some(&0) {
-            coefficient.pop();
-            scale = scale
-                .checked_sub(1)
-                .ok_or_else(|| format!("'{input}' has an unsupported scale"))?;
+        // Normalizing lowers the scale once per stripped trailing zero.
+        let trailing_zeros = coefficient
+            .iter()
+            .rev()
+            .take_while(|digit| **digit == 0)
+            .count();
+        if scale
+            .checked_sub(i32::try_from(trailing_zeros).unwrap_or(i32::MAX))
+            .is_none()
+        {
+            return Err(format!("'{input}' has an unsupported scale"));
         }
 
-        Ok(Self {
+        Ok((Self::from_digits(negative, coefficient, scale), source))
+    }
+
+    /// Builds the normalized decimal of already bounded digits.
+    ///
+    /// The scale is lowered once per stripped trailing zero. It saturates
+    /// instead of overflowing, because a caller that bounds its digits cannot
+    /// reach the saturation.
+    pub(crate) fn from_digits(negative: bool, mut coefficient: Vec<u8>, mut scale: i32) -> Self {
+        let Some(first_non_zero) = coefficient.iter().position(|digit| *digit != 0) else {
+            return Self::zero();
+        };
+        coefficient.drain(..first_non_zero);
+        while coefficient.last() == Some(&0) {
+            coefficient.pop();
+            scale = scale.saturating_sub(1);
+        }
+
+        Self {
             negative,
             coefficient,
             scale,
-        })
+        }
     }
 
     fn zero() -> Self {
@@ -216,5 +260,27 @@ mod tests {
         assert_eq!(decimal("-0").to_plain_string(), "0");
         assert_eq!(decimal("001.2300").to_plain_string(), "1.23");
         assert_eq!(decimal("1e-3").to_plain_string(), "0.001");
+    }
+
+    #[test]
+    fn reports_the_digits_and_exponent_of_its_source_text() {
+        let (_, source) = Decimal::parse_source("001.2300e-2", 128, 128).expect("must parse");
+        assert_eq!(source.digits, 7);
+        assert_eq!(source.exponent, -2);
+    }
+
+    #[test]
+    fn bounded_digits_normalize_like_parsed_text() {
+        let digits = |text: &str| text.bytes().map(|byte| byte - b'0').collect::<Vec<u8>>();
+        assert_eq!(
+            Decimal::from_digits(false, digits("100"), 0),
+            decimal("100")
+        );
+        assert_eq!(
+            Decimal::from_digits(true, digits("1200"), 0),
+            decimal("-12e2")
+        );
+        assert_eq!(Decimal::from_digits(true, digits("0"), 0), decimal("0"));
+        assert_eq!(Decimal::from_digits(false, digits("15"), 1), decimal("1.5"));
     }
 }

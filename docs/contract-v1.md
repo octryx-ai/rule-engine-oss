@@ -119,6 +119,28 @@ must additionally bound its incoming frame before decoding, because the core
 accepts already-decoded Rust values and cannot retroactively bound allocations
 made by the host parser.
 
+## Typed inputs (additive API)
+
+`Engine::transaction_values` accepts `InputValue` instead of text and changes
+no decision of contract v1. `InputValue::Text` is the existing text path.
+`InputValue::Number` and `InputValue::Both { text, number }` carry a `Number`
+that the host built with `Number::parse`, `Number::from_i64` or
+`Number::from_f64`; the core parses no text for them, and a `Number` from
+`from_f64` is the exact decimal of the shortest round-trip form of that `f64`.
+
+1. A pure `InputValue::Number` is refused with a `TransactionError` when an
+   active rule reads that variable as text. `Engine::variables` reports that
+   reading as `Usage { text, number }` over the conditions of the active
+   rules, so a host passes `Number` only for variables with `Usage.text ==
+   false` and `Text` or `Both` otherwise. No text operator interprets a number.
+2. Text comparison, entry comparison, list membership and the empty operators
+   read the text of a value; the `*_NUMBER` operators read its number. `Both`
+   supplies each reading separately, and the core never derives one from the
+   other.
+3. The transaction bounds are unchanged. Byte limits count the canonical plain
+   notation of a `Number`; the decimal limits count the digits and exponent of
+   the text the `Number` was built from. A carried null stays a carried null.
+
 ## Conformance
 
 `conformance/v1.json` is the language-independent positive corpus. Rust executes

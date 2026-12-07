@@ -1,6 +1,7 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::decimal::Decimal;
+use crate::input::Usage;
 use crate::model::{CompositeMode, Operator};
 use crate::wildcard::TextMatcher;
 
@@ -85,4 +86,26 @@ fn collect_list_ref(value: &CompiledValue, list_ids: &mut BTreeSet<u64>) {
     if let CompiledValue::ListRef(list_id) = value {
         list_ids.insert(*list_id);
     }
+}
+
+/// Reports how the conditions of the active rules read each variable.
+pub(crate) fn variable_usage(rules: &[CompiledRule]) -> BTreeMap<String, Usage> {
+    let mut usage = BTreeMap::new();
+    for rule in rules.iter().filter(|rule| rule.active) {
+        for condition in &rule.conditions {
+            let reads = match &condition.expression {
+                CompiledExpression::Compare { operator, .. } => operator.usage(),
+                CompiledExpression::Composite { terms, .. } => {
+                    terms.iter().fold(Usage::NONE, |reads, term| {
+                        reads.merge(term.operator.usage())
+                    })
+                }
+            };
+            let known = usage
+                .entry(condition.variable.clone())
+                .or_insert(Usage::NONE);
+            *known = known.merge(reads);
+        }
+    }
+    usage
 }

@@ -11,18 +11,22 @@ mod compiled;
 mod decimal;
 mod errors;
 mod evaluate;
+mod input;
 mod limits;
 mod model;
+mod number;
 mod outcome;
 mod transaction;
 mod wildcard;
 
 pub use compile::Engine;
 pub use errors::{BuildError, BuildErrorKind};
+pub use input::{InputValue, Usage};
 pub use model::{
     Action, CompositeMode, Condition, ConditionExpression, ConditionTerm, ConditionValue, Limits,
     NumberRange, Operator, Rule, RuleSet, SCHEMA_VERSION, Score, ScoreBounds,
 };
+pub use number::{Number, NumberError};
 pub use outcome::{EvaluationError, Outcome, Output, RuleTrace, ScoreContribution, TraceCode};
 pub use transaction::{Transaction, TransactionError};
 
