@@ -57,7 +57,6 @@ fn shadow_only_rule_records_trace_without_applying_actions_or_scores() {
 }
 
 fn rule_set(rules: Vec<Rule>) -> RuleSet {
-
     RuleSet {
         schema_version: SCHEMA_VERSION,
         rules,
