@@ -223,6 +223,7 @@ fn compile_rule(
         name: rule.name,
         number: rule.number,
         active: rule.active,
+        shadow_only: rule.shadow_only,
         conditions,
         actions,
         scores,

@@ -47,6 +47,7 @@ pub enum TraceCode {
     Inactive,
     ConditionNotMatched,
     Fired,
+    ShadowFired,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]

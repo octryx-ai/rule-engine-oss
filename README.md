@@ -90,6 +90,24 @@ The transaction bounds are unchanged. Byte limits count the canonical plain
 notation of a `Number`; the decimal limits count the digits and exponent of the
 text a `Number` was built from.
 
+## Compiled lists and wildcard lists
+
+`CompiledList` and `CompiledLists` provide a bounded, immutable, zero-dependency
+`ListMembership` implementation with three explicit matching modes
+(`ListMatchMode`):
+
+- `Exact` (default): exact string equality; `*`, `?`, `#` stay literal.
+- `ExactIgnoreCase`: Java-compatible simple case-insensitive equality (`O(1)`
+  bucketed lookup); `*`, `?`, `#` stay literal.
+- `Wildcard`: case-insensitive exact literals in an `O(1)` lookup table plus
+  bounded wildcard patterns (`*`, `?`, `#` and backslash escaping with the same
+  semantics as `EQUALS_TEXT`). Invalid escapes fail closed at compile time.
+
+`CompiledList::first_match` and `CompiledLists::first_match` return the exact
+matching entry or wildcard pattern for list testing and rule-trace diagnostics.
+`ListLimits::default()` caps each list at 50,000 entries, 2,048 wildcard
+patterns, 4,096 bytes per entry and 32 MiB total text, and rejects wider limits.
+
 ## License
 
 Apache License, Version 2.0. See `LICENSE` and `NOTICE`.

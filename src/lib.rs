@@ -13,6 +13,7 @@ mod errors;
 mod evaluate;
 mod input;
 mod limits;
+mod lists;
 mod model;
 mod number;
 mod outcome;
@@ -22,6 +23,7 @@ mod wildcard;
 pub use compile::Engine;
 pub use errors::{BuildError, BuildErrorKind};
 pub use input::{InputValue, Usage};
+pub use lists::{CompiledList, CompiledLists, ListLimits, ListMatchMode};
 pub use model::{
     Action, CompositeMode, Condition, ConditionExpression, ConditionTerm, ConditionValue, Limits,
     NumberRange, Operator, Rule, RuleSet, SCHEMA_VERSION, Score, ScoreBounds,

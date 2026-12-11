@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 
 use canonical_rule_engine::{
-    CORE_RELEASE_ID, ENGINE_CONTRACT_VERSION, ENGINE_ID, Engine, Limits, ListMembership, RuleSet,
-    SCHEMA_VERSION,
+    CORE_RELEASE_ID, CompiledList, CompiledLists, ENGINE_CONTRACT_VERSION, ENGINE_ID, Engine,
+    Limits, ListLimits, ListMatchMode, RuleSet, SCHEMA_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -47,26 +47,14 @@ struct TransactionEntry {
 #[serde(deny_unknown_fields)]
 struct ListFixture {
     id: u64,
+    #[serde(default)]
+    match_mode: ListMatchMode,
     values: Vec<String>,
 }
 
 struct Generation {
     engine: Engine,
-    lists: Lists,
-}
-
-struct Lists(BTreeMap<u64, Vec<String>>);
-
-impl ListMembership for Lists {
-    fn has_list(&self, list_id: u64) -> bool {
-        self.0.contains_key(&list_id)
-    }
-
-    fn contains(&self, list_id: u64, value: &str) -> bool {
-        self.0
-            .get(&list_id)
-            .is_some_and(|values| values.iter().any(|candidate| candidate == value))
-    }
+    lists: CompiledLists,
 }
 
 #[derive(Serialize)]
@@ -202,9 +190,21 @@ fn compile(
             );
         }
     };
-    let mut materialized = BTreeMap::new();
-    for list in lists {
-        if materialized.insert(list.id, list.values).is_some() {
+    let mut materialized = CompiledLists::new();
+    for (index, list) in lists.into_iter().enumerate() {
+        let compiled =
+            match CompiledList::compile(list.match_mode, list.values, ListLimits::default()) {
+                Ok(compiled) => compiled,
+                Err(build) => {
+                    return response_error(
+                        "compile",
+                        &format!("{:?}", build.kind()).to_lowercase(),
+                        Some(format!("lists[{index}].{}", build.path())),
+                        build.message(),
+                    );
+                }
+            };
+        if materialized.insert(list.id, compiled).is_some() {
             return response_error(
                 "compile",
                 "duplicate_list",
@@ -217,7 +217,7 @@ fn compile(
         handle,
         Generation {
             engine,
-            lists: Lists(materialized),
+            lists: materialized,
         },
     );
     Response::Ok {

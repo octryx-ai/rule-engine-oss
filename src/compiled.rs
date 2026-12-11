@@ -10,6 +10,7 @@ pub(crate) struct CompiledRule {
     pub(crate) name: Option<String>,
     pub(crate) number: Option<i32>,
     pub(crate) active: bool,
+    pub(crate) shadow_only: bool,
     pub(crate) conditions: Vec<CompiledCondition>,
     pub(crate) actions: Vec<CompiledAction>,
     pub(crate) scores: Vec<CompiledScore>,

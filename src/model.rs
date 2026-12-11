@@ -21,6 +21,8 @@ pub struct Rule {
     pub name: Option<String>,
     pub number: Option<i32>,
     pub active: bool,
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub shadow_only: bool,
     pub conditions: Vec<Condition>,
     pub actions: Vec<Action>,
     pub scores: Vec<Score>,
