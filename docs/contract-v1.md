@@ -141,6 +141,25 @@ that the host built with `Number::parse`, `Number::from_i64` or
    notation of a `Number`; the decimal limits count the digits and exponent of
    the text the `Number` was built from. A carried null stays a carried null.
 
+## Compiled reference lists and wildcard mode (additive API)
+
+Hosts may stage immutable reference lists through `CompiledList` and
+`CompiledLists` (which implements `ListMembership`) using an explicit
+`ListMatchMode`:
+
+- `exact` (default): byte-for-byte equality; wildcard characters are literals.
+- `exact_ignore_case`: Java-compatible simple case-insensitive equality;
+  wildcard characters are literals.
+- `wildcard`: plain entries match with case-insensitive exact equality first,
+  followed by entries containing unescaped `*`, `?` or `#` using the exact v1
+  wildcard semantics of `EQUALS_TEXT` (non-line-terminator `*`/`?`, ASCII digit
+  `#`, backslash escaping only for `*`, `?`, `#`, `\`, Unicode default lowercase
+  mapping).
+
+`ListLimits::default()` enforces 50,000 entries, 2,048 wildcard patterns,
+4,096-byte entries and 32 MiB total text per list. Wider limits and invalid
+wildcard escapes fail closed at list compilation time.
+
 ## Conformance
 
 `conformance/v1.json` is the language-independent positive corpus. Rust executes

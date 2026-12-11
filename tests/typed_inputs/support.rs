@@ -13,6 +13,7 @@ pub fn rule(name: &str, conditions: Vec<Condition>) -> Rule {
         name: Some(name.to_owned()),
         number: None,
         active: true,
+        shadow_only: false,
         conditions,
         actions: vec![Action {
             variable: "OUT".to_owned(),

@@ -169,3 +169,90 @@ fn generation_limit_accepts_the_boundary_and_rejects_the_next_handle() {
     assert_eq!(over_limit["error"]["code"], "generation_limit_exceeded");
     assert_eq!(generations.len(), MAX_GENERATIONS);
 }
+
+#[test]
+fn wildcard_lists_evaluate_and_invalid_escapes_fail_closed_at_compile() {
+    let mut generations = HashMap::<String, Generation>::new();
+    let compile = serde_json::json!({
+        "operation": "compile",
+        "protocol_version": 1,
+        "handle": "wc-list",
+        "rule_set": {
+            "schema_version": 1,
+            "rules": [{
+                "name": "pattern-list-block",
+                "number": 1,
+                "active": true,
+                "conditions": [{
+                    "variable": "MERCHANT",
+                    "matches_when_absent": false,
+                    "expression": {
+                        "kind": "compare",
+                        "operator": "ELEMENT_OF_LIST",
+                        "value": {"kind": "list_ref", "list_id": 7001}
+                    }
+                }],
+                "actions": [{"variable": "ACTION", "value": "decline"}],
+                "scores": []
+            }],
+            "score_bounds": {}
+        },
+        "lists": [{
+            "id": 7001,
+            "match_mode": "wildcard",
+            "values": ["example corp., ltd.", "northstar*", "*sample phrase*"]
+        }]
+    });
+    let compiled = serde_json::to_value(handle(
+        &serde_json::to_vec(&compile).expect("compile request must encode"),
+        &mut generations,
+    ))
+    .expect("compile response must encode");
+    assert_eq!(compiled["status"], "ok");
+
+    let hit = serde_json::to_value(handle(
+        &serde_json::to_vec(&serde_json::json!({
+            "operation": "evaluate",
+            "protocol_version": 1,
+            "handle": "wc-list",
+            "transaction": [{"variable": "MERCHANT", "value": "Northstar Market"}]
+        }))
+        .expect("eval request must encode"),
+        &mut generations,
+    ))
+    .expect("eval response must encode");
+    assert_eq!(hit["status"], "ok");
+    assert_eq!(
+        hit["value"]["fired"],
+        serde_json::json!(["pattern-list-block"])
+    );
+    assert_eq!(
+        hit["value"]["outputs"],
+        serde_json::json!([{"variable": "ACTION", "value": "decline"}])
+    );
+
+    let bad = serde_json::to_value(handle(
+        &serde_json::to_vec(&serde_json::json!({
+            "operation": "compile",
+            "protocol_version": 1,
+            "handle": "wc-bad",
+            "rule_set": {
+                "schema_version": 1,
+                "rules": [],
+                "score_bounds": {}
+            },
+            "lists": [{
+                "id": 7002,
+                "match_mode": "wildcard",
+                "values": ["bad*\\d"]
+            }]
+        }))
+        .expect("bad compile request must encode"),
+        &mut generations,
+    ))
+    .expect("bad compile response must encode");
+    assert_eq!(bad["status"], "error");
+    assert_eq!(bad["error"]["phase"], "compile");
+    assert_eq!(bad["error"]["code"], "invalidwildcard");
+    assert_eq!(bad["error"]["path"], "lists[0].entries[0]");
+}

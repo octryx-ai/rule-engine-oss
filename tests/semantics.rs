@@ -21,6 +21,7 @@ fn rule(name: &str, conditions: Vec<Condition>) -> Rule {
         name: Some(name.to_owned()),
         number: None,
         active: true,
+        shadow_only: false,
         conditions,
         actions: vec![Action {
             variable: "OUT".to_owned(),
@@ -28,6 +29,31 @@ fn rule(name: &str, conditions: Vec<Condition>) -> Rule {
         }],
         scores: Vec::new(),
     }
+}
+
+#[test]
+fn shadow_only_rule_records_trace_without_applying_actions_or_scores() {
+    let mut shadow = rule("observe-only", Vec::new());
+    shadow.shadow_only = true;
+    shadow.actions = vec![Action {
+        variable: "OUT".to_owned(),
+        value: Some("blocked".to_owned()),
+    }];
+    let mut enforced = rule("real-decision", Vec::new());
+    enforced.actions = vec![Action {
+        variable: "OUT".to_owned(),
+        value: Some("allowed".to_owned()),
+    }];
+
+    let engine = Engine::new(rule_set(vec![shadow, enforced]), Limits::default()).unwrap();
+    let tx = engine.transaction(Vec::new()).unwrap();
+    let outcome = engine.evaluate(&tx, &EmptyLists).unwrap();
+
+    assert_eq!(outcome.output("OUT"), Some("allowed"));
+    assert_eq!(outcome.traces[0].code, TraceCode::ShadowFired);
+    assert!(!outcome.traces[0].actions_applied);
+    assert_eq!(outcome.traces[1].code, TraceCode::Fired);
+    assert!(outcome.traces[1].actions_applied);
 }
 
 fn rule_set(rules: Vec<Rule>) -> RuleSet {

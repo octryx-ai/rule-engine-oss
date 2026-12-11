@@ -64,6 +64,13 @@ fn same_ignoring_case(left: char, right: char) -> bool {
     left_upper == right_upper || simple_lowercase(left_upper) == simple_lowercase(right_upper)
 }
 
+pub(crate) fn simple_case_fold_key(value: &str) -> String {
+    value
+        .chars()
+        .map(|character| simple_lowercase(simple_uppercase(character)))
+        .collect()
+}
+
 fn simple_uppercase(value: char) -> char {
     let mut mapped = value.to_uppercase();
     let first = mapped.next().unwrap_or(value);
@@ -84,7 +91,7 @@ pub(crate) struct Pattern {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-enum Token {
+pub(crate) enum Token {
     Literal(char),
     AnySequence,
     AnyCharacter,
@@ -92,7 +99,7 @@ enum Token {
 }
 
 impl Pattern {
-    fn compile(value: &str) -> Result<Self, String> {
+    pub(crate) fn compile(value: &str) -> Result<Self, String> {
         let lower = value.to_lowercase();
         let mut characters = lower.chars();
         let mut tokens = Vec::with_capacity(lower.chars().count());
@@ -120,7 +127,11 @@ impl Pattern {
         Ok(Self { tokens })
     }
 
-    fn matches(&self, actual_lower: &str, mode: MatchMode) -> bool {
+    pub(crate) fn tokens(&self) -> &[Token] {
+        &self.tokens
+    }
+
+    pub(crate) fn matches(&self, actual_lower: &str, mode: MatchMode) -> bool {
         let actual: Vec<char> = actual_lower.chars().collect();
         if mode == MatchMode::EndsWith {
             return self.ends_with_like_java(&actual);
@@ -211,7 +222,7 @@ impl Pattern {
     }
 }
 
-fn contains_wildcard(value: &str) -> bool {
+pub(crate) fn contains_wildcard(value: &str) -> bool {
     let mut escaped = false;
     for character in value.chars() {
         if escaped {
@@ -231,7 +242,7 @@ fn invalid_escape(value: &str) -> String {
     )
 }
 
-fn is_dot_character(character: char) -> bool {
+pub(crate) fn is_dot_character(character: char) -> bool {
     !matches!(
         character,
         '\n' | '\r' | '\u{0085}' | '\u{2028}' | '\u{2029}'

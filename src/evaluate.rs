@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ListMembership;
 use crate::compile::Engine;
-use crate::compiled::{CompiledCondition, CompiledExpression, CompiledValue};
+use crate::compiled::{CompiledCondition, CompiledExpression, CompiledRule, CompiledValue};
 use crate::decimal::Decimal;
 use crate::model::{CompositeMode, Operator, ScoreBounds};
 use crate::outcome::{EvaluationError, Outcome, Output, RuleTrace, ScoreContribution, TraceCode};
@@ -44,15 +44,7 @@ impl Engine {
 
         for (ordinal, rule) in self.rules.iter().enumerate() {
             if !rule.active {
-                traces.push(RuleTrace {
-                    ordinal,
-                    rule_number: rule.number,
-                    name: rule.name.clone(),
-                    code: TraceCode::Inactive,
-                    failed_condition: None,
-                    actions_applied: false,
-                    score_contributions: Vec::new(),
-                });
+                traces.push(simple_trace(ordinal, rule, TraceCode::Inactive, None));
                 continue;
             }
 
@@ -68,17 +60,18 @@ impl Engine {
                 }
             }
 
-            let matched = failed_condition.is_none();
-            if !matched {
-                traces.push(RuleTrace {
+            if failed_condition.is_some() {
+                traces.push(simple_trace(
                     ordinal,
-                    rule_number: rule.number,
-                    name: rule.name.clone(),
-                    code: TraceCode::ConditionNotMatched,
+                    rule,
+                    TraceCode::ConditionNotMatched,
                     failed_condition,
-                    actions_applied: false,
-                    score_contributions: Vec::new(),
-                });
+                ));
+                continue;
+            }
+
+            if rule.shadow_only {
+                traces.push(simple_trace(ordinal, rule, TraceCode::ShadowFired, None));
                 continue;
             }
 
@@ -377,6 +370,23 @@ fn put_output(outputs: &mut Vec<Output>, variable: String, value: Option<String>
         output.value = value;
     } else {
         outputs.push(Output { variable, value });
+    }
+}
+
+fn simple_trace(
+    ordinal: usize,
+    rule: &CompiledRule,
+    code: TraceCode,
+    failed_condition: Option<usize>,
+) -> RuleTrace {
+    RuleTrace {
+        ordinal,
+        rule_number: rule.number,
+        name: rule.name.clone(),
+        code,
+        failed_condition,
+        actions_applied: false,
+        score_contributions: Vec::new(),
     }
 }
 
